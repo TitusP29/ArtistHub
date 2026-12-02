@@ -1,6 +1,8 @@
+import { sendWelcomeEmail } from "../emails/emailHandlers.js"
 import { generateToken } from "../lib/util.js"
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
+import { ENV } from "../lib/env.js";
 
 
 export const signup = async (req, res) => {
@@ -36,8 +38,13 @@ export const signup = async (req, res) => {
         });
 
         if (newUser) {
-            generateToken(newUser._id, res);
-            await newUser.save();
+
+           //generateToken(newUser._id, res);
+            //await newUser.save();
+
+            //Persist user first, then issue auth cookie
+            const saveUser = await newUser.save();
+            generateToken(saveUser._id, res);
 
             res.status(201).json({
                 _id: newUser._id,
@@ -45,6 +52,13 @@ export const signup = async (req, res) => {
                 email: newUser.email,
                 profilePic: newUser.profilePic,
             });
+
+            //todo: send a welcome email to user
+            try {
+                await sendWelcomeEmail(saveUser.email, saveUser.fullName, ENV.CLIENT_URL);
+            } catch (error) {
+                console.error("Failed to send welcome email:", error)
+            }
         } else {
             res.status(400).json({message: "Invalid user data"})
         }

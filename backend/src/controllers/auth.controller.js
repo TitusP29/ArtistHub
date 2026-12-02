@@ -10,7 +10,7 @@ export const signup = async (req, res) => {
 
     try {
         if (!fullName || !email || !password) {
-            return res.status(400).json({message:"All field are required" });
+            return res.status(400).json({ message: "All field are required" });
         }
 
         if (password.length < 8) {
@@ -23,13 +23,13 @@ export const signup = async (req, res) => {
             return res.status(400).json({ message: "Invalid email format" });
         }
 
-        const user = await User.findOne({email});
+        const user = await User.findOne({ email });
         if (user)
-            return res.status(400).json({message:"Email already exists"})
+            return res.status(400).json({ message: "Email already exists" })
 
         // 12345 => $%^ghnmk
         const salt = await bcrypt.genSalt(10)
-        const hashedPassword = await bcrypt.hash(password,salt)
+        const hashedPassword = await bcrypt.hash(password, salt)
 
         const newUser = new User({
             fullName,
@@ -39,7 +39,7 @@ export const signup = async (req, res) => {
 
         if (newUser) {
 
-           //generateToken(newUser._id, res);
+            //generateToken(newUser._id, res);
             //await newUser.save();
 
             //Persist user first, then issue auth cookie
@@ -60,10 +60,41 @@ export const signup = async (req, res) => {
                 console.error("Failed to send welcome email:", error)
             }
         } else {
-            res.status(400).json({message: "Invalid user data"})
+            res.status(400).json({ message: "Invalid user data" })
         }
     } catch (error) {
         console.log("Error in signup controller:", error)
-        res.status(500).json({message: "Internal server error"});
+        res.status(500).json({ message: "Internal server error" });
     }
+};
+
+export const login = async (req, res) => {
+    const { email, password } = req.body;
+
+    try {
+        const user = await User.findOne({ email })
+        if (!user) return res.status(400).json({ message: "Invalid credentials" })
+        // never tell the client which one is incorrect: password or email
+
+        const isPasswordCorrect = await bcrypt.compare(password, user.password)
+        if (!isPasswordCorrect) return res.status(400).json({ message: "Invalid credentials" });
+
+        generateToken(user._id, res);
+        res.status(200).json({
+            _id: user.id,
+            fullName: user.fullName,
+            email: user.email,
+            profilePic: user.profilePic,
+        })
+    } catch (error) {
+        console.error("Error in login controller:", error);
+        res.status(500).json({ message: "Internal server error" });
+    }
+
+};
+
+export const logout = async (_, res) => {
+    res.cookie("jwt", "", { maxAge: 0 });
+    res.status(200).json({ message: "Logged out successfully" });
+
 };
